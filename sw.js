@@ -1,5 +1,5 @@
 // Network first so updates show up; the cached copy is a fallback.
-const CACHE = 'hollowmere-v2';
+const CACHE = 'hollowmere-v3';
 const FILES = ['./', 'index.html', 'engineV2.js', 'appV2.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
 self.addEventListener('fetch', e => {
