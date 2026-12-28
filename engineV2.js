@@ -13,28 +13,23 @@ const CLASSES = {
   Wizard:  { stats: {STR:8,DEX:14,CON:13,INT:15,WIS:12,CHA:10}, hp: 8, ac: 15, atk: 'INT', dmg: [1,10], weapon: 'fire bolt', skills: ['INT','WIS'] }
 };
 
-// Class affinity added to rolls. Suitable = positive.
 const AFFINITY = {
   Fighter: { melee: 3, ranged: 0, magic: -3, physical: 2, social: 0 },
   Rogue:   { melee: 1, ranged: 3, magic: -2, physical: 1, social: 1 },
   Wizard:  { melee: -3, ranged: 1, magic: 3, physical: -2, social: 1 }
 };
 
-// ---- FOES ----
 const FOES = {
-  // Hollowmere (story)
   wolf:         { name:'Grey Wolf',        hp:11, ac:12, atk:3, dmg:[1,6,1], xp:50,  dt:'piercing' },
   goblin:       { name:'Goblin Raider',    hp:9,  ac:13, atk:3, dmg:[1,6,1], xp:50,  dt:'slashing' },
   skeleton:     { name:'Skeleton Guard',   hp:13, ac:13, atk:3, dmg:[1,6,1], xp:75,  dt:'slashing', resistant:['piercing'] },
   warden:       { name:'The Barrow Warden',hp:22, ac:13, atk:4, dmg:[1,8,1], xp:200, dt:'necrotic', resistant:['piercing'], vulnerable:['force'] },
-  // Sunken Warren (farm dungeon — separate from story)
   ghoul:        { name:'Ghoul',            hp:16, ac:12, atk:4, dmg:[1,8,1], xp:90,  dt:'necrotic' },
   cave_spider:  { name:'Cave Spider',      hp:14, ac:13, atk:4, dmg:[1,6,2], xp:85,  dt:'piercing' },
   warren_chief: { name:'Warren Chief',     hp:28, ac:14, atk:5, dmg:[2,6,1], xp:180, dt:'slashing' },
   warren_lord:  { name:'The Warren Lord',  hp:40, ac:15, atk:6, dmg:[2,8,2], xp:320, dt:'slashing', resistant:['piercing'] }
 };
 
-// ---- SKILLS ----
 const SKILL_LIBRARY = {
   power_strike:  { name:'Power Strike',  family:'melee',  type:'physical', dmg:[2,6], dt:'slashing',    desc:'A heavy swing.' },
   cleave:        { name:'Cleave',        family:'melee',  type:'physical', dmg:[2,8], dt:'slashing',    desc:'A wide arc that cleaves armor.' },
@@ -45,7 +40,6 @@ const SKILL_LIBRARY = {
   magic_missile: { name:'Magic Missile', family:'ranged', type:'magic',    dmg:[3,4], dt:'force',       desc:'Three unerring darts.' },
   frost_nova:    { name:'Frost Nova',    family:'ranged', type:'magic',    dmg:[2,8], dt:'cold',        desc:'A burst of freezing air.' },
   arcane_ward:   { name:'Arcane Ward',   family:'melee',  type:'magic',    dmg:[1,4], dt:'force',       desc:'A warding blow of force.' },
-  // Aura-only skills
   flame_lash:    { name:'Flame Lash',    family:'melee',  type:'magic',    dmg:[2,6], dt:'fire',        desc:'A whip of fire.' },
   cinder_veil:   { name:'Cinder Veil',   family:'ranged', type:'magic',    dmg:[1,6], dt:'fire',        desc:'A smoke of embers.' },
   ice_shard:     { name:'Ice Shard',     family:'ranged', type:'magic',    dmg:[2,6], dt:'cold',        desc:'A splinter of ice.' },
@@ -58,7 +52,6 @@ const SKILL_LIBRARY = {
 };
 const CLASS_START_SKILL = { Fighter:'power_strike', Rogue:'precise_shot', Wizard:'fire_bolt' };
 
-// ---- AURAS ----
 const AURA_LIBRARY = {
   ember:   { name:'Ember Aura',   desc:'A low heat hums beneath your skin.', bonus:'+1 fire dmg die',   derives:['fire_bolt','flame_lash','cinder_veil'] },
   frost:   { name:'Frost Aura',   desc:'Cold gathers at your fingertips.',   bonus:'+1 cold dmg die',   derives:['frost_nova','ice_shard','glacial_step'] },
@@ -67,7 +60,6 @@ const AURA_LIBRARY = {
   radiant: { name:'Radiant Aura', desc:'A warm light clings to your gear.',  bonus:'+1 vs undead',      derives:['sacred_smite','radiant_bolt','warding_light'] }
 };
 
-// ---- FREEFORM ENGINE ALLOWLIST ----
 const EFFECT_ALLOWLIST = {
   maxHp:   { lifetimeCap: 15, perSuccessMax: 3, minDC: 14 },
   atk:     { lifetimeCap: 6,  perSuccessMax: 2, minDC: 14 },
@@ -85,9 +77,7 @@ function findSkillByName(name) {
   return SKILL_NAME_INDEX[String(name).trim().toLowerCase()] || null;
 }
 
-// ---- SCENES ----
 const SCENES = {
-  // ===== VILLAGE HUB =====
   village: { title:'Hollowmere', hub:true,
     text:'Lanterns hang dark over Hollowmere. Smoke curls from the inn; a smith hammers at dawn. Elder Maren waits by the well, asking you to recover the Dawn Ember from the Barrow Warden.',
     choices:[
@@ -126,8 +116,6 @@ const SCENES = {
       { id:'buy_elixir', label:'Elixir of Might (40g, +1 attack)', cost:40, atkBoost:1 },
       { id:'back_v',     label:'Back to the village', go:'village' }
     ] },
-
-  // ===== STORY DUNGEON =====
   forest: { title:'The Forest Road',
     text:'Pines close overhead. A grey wolf steps onto the path, hackles raised.',
     choices:[
@@ -213,7 +201,6 @@ const SCENES = {
     text:'You carry the Dawn Ember home. One by one, the lanterns of Hollowmere wake. You have won.', choices:[] },
   dead: { title:'Fallen', text:'Darkness takes you. Hollowmere waits for another hero.', choices:[] },
 
-  // ===== SUNKEN WARREN (farm dungeon, story-independent) =====
   warren_mouth: { title:'The Sunken Warren — Mouth',
     text:'A collapsed drain opens into wet stone. Cold air pushes up from below. Rats scatter at your lantern\'s edge.',
     choices:[
@@ -251,10 +238,8 @@ const WANDER_TABLES = {
   warren_hall:   ['ghoul','cave_spider','warren_chief','warren_chief'],
   warren_deep:   ['warren_chief','warren_chief','warren_lord','ghoul']
 };
-const WANDER_GOLD = { wolf:[3,6], goblin:[4,8], ghoul:[6,10], cave_spider:[6,10], warren_chief:[15,25], warren_lord:[25,40] };
 const WANDER_SCENES = new Set(Object.keys(WANDER_TABLES));
 
-// ---- STATE ----
 function newGame(name, cls) {
   const c = CLASSES[cls];
   const maxHp = c.hp + mod(c.stats.CON);
@@ -263,6 +248,7 @@ function newGame(name, cls) {
     name, cls, level:1, xp:0, hp:maxHp, maxHp,
     potions:2, gold:30, bell:false, flags:{},
     scene:'inn',
+    prevScene:'village',
     combat:null, log:[],
     armor:null, shield:false,
     statuses:[],
@@ -353,6 +339,7 @@ function foeTurn(s, out) {
 }
 
 function startFight(s, foe, then, out) {
+  if (!s.prevScene || s.prevScene === 'dead' || s.prevScene === 'victory') s.prevScene = 'village';
   s.combat = { foe, hp: FOES[foe].hp, then, edge:false, surge:true, phase:1 };
   const mine = d(20) + mod(CLASSES[s.cls].stats.DEX), theirs = d(20) + 1;
   out.push(`⚔️ ${FOES[foe].name} fights you! Initiative: you ${mine}, foe ${theirs}.`);
@@ -403,6 +390,7 @@ function endIfWon(s, out) {
   const droppedKey = FOE_KEYS.find(k => FOES[k].name === f.name) || '';
   const goldDrop = ({ wolf:5, goblin:15, skeleton:20, warden:80, ghoul:8, cave_spider:8, warren_chief:25, warren_lord:40 })[droppedKey];
   if (goldDrop) { s.gold += goldDrop; out.push(`You find ${goldDrop} gold.`); }
+  s.prevScene = s.scene;
   s.scene = then;
   return true;
 }
@@ -411,6 +399,7 @@ function actions(s) {
   if (s.scene === 'dead' || s.scene === 'victory') return [];
   const list = [];
   if (s.combat) {
+    // Note: No flee button — escaping is free-command only!
     list.push({ id:'atk', label:'Attack' });
     if (s.combat.surge) list.push({ id:'special', label: s.cls === 'Wizard' ? 'Magic missile' : s.cls === 'Fighter' ? 'Action surge' : 'Feint' });
     for (const sk of s.skills) {
@@ -458,7 +447,7 @@ function apply(s, r, out) {
   if (s.scene === 'dead') return;
   if (r.xp) gainXp(s, r.xp, out);
   if (r.fight) startFight(s, r.fight, r.then, out);
-  else if (r.go) s.scene = r.go;
+  else if (r.go) { s.prevScene = s.scene; s.scene = r.go; }
 }
 
 function doWander(s, out) {
@@ -590,7 +579,7 @@ function act(s, id) {
       s.gold -= c.cost; out.push(`You pay ${c.cost} gold.`);
     }
     if (c.once) s.flags[c.once] = true;
-    if (c.hub) { s.scene = c.hub; out.push(SCENES[c.hub].text); if (s.wanderCd > 0) s.wanderCd--; if (s.flags._freeformCd > 0) s.flags._freeformCd--; return out; }
+    if (c.hub) { s.prevScene = s.scene; s.scene = c.hub; out.push(SCENES[c.hub].text); if (s.wanderCd > 0) s.wanderCd--; if (s.flags._freeformCd > 0) s.flags._freeformCd--; return out; }
     if (c.rest) {
       const n = Math.min(s.maxHp - s.hp, roll(1, CLASSES[s.cls].hp) + mod(CLASSES[s.cls].stats.CON) + 2);
       s.hp += n; s.statuses = s.statuses.filter(x => x.id === 'fortified');
@@ -762,7 +751,25 @@ function improvise(s, ab, dc, opts) {
   if (!['STR','DEX','CON','INT','WIS','CHA'].includes(ab)) ab = 'WIS';
   dc = Math.min(18, Math.max(8, Math.round(Number(dc) || 12)));
 
-  // Freeform cooldown check for effect/skill attempts
+  // ---- FREE-COMMAND FLEE ----
+  if (opts.flee && s.combat) {
+    const foe = FOES[s.combat.foe];
+    const baseDc = 10 + Math.floor(foe.xp / 50);
+    const r = check(s, 'DEX', baseDc, 'ranged');
+    out.push(r.line);
+    if (r.ok) {
+      s.combat = null;
+      s.scene = s.prevScene || 'village';
+      out.push(`You break away cleanly and retreat to ${SCENES[s.scene].title}.`);
+      out.push(SCENES[s.scene].text);
+    } else {
+      out.push('You fail to break away!');
+      foeTurn(s, out);
+      if (s.scene === 'dead') out.push(SCENES.dead.text);
+    }
+    return { lines: out, candidates: [], effectApplied: false, skillAdded: null };
+  }
+
   if ((opts.effect || opts.newSkill) && s.flags._freeformCd > 0) {
     return { lines: ['Your mind is still recovering — try again after another action.'], candidates: [], effectApplied: false, skillAdded: null };
   }
