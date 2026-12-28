@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1712">
+<title>Lanterns of Hollowmere</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1d1712;color:#eadfc8;font:16px/1.5 Georgia,serif;height:100dvh;display:flex;flex-direction:column}
+header{padding:8px 16px;border-bottom:1px solid #5a4630;display:flex;justify-content:space-between;gap:8px;align-items:center}
+#sheet{font-size:14px}
+button,input,select{font:inherit;color:#eadfc8;background:#33281d;border:1px solid #7a5f3d;border-radius:8px;padding:10px 12px;min-height:44px}
+button{cursor:pointer}button:disabled{opacity:.5}
+#log{flex:1;overflow-y:auto;padding:8px 16px}
+#log p{margin:8px 0}#log .dm{color:#f0d9a0;font-style:italic}#log .you{color:#9fc4b0}
+#actions{display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px;max-height:35dvh;overflow-y:auto}
+#say{display:flex;gap:8px;padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
+#say input{flex:1;min-width:0}
+dialog{background:#261e16;color:#eadfc8;border:1px solid #7a5f3d;border-radius:12px;width:min(92vw,380px)}
+dialog label{display:block;margin:10px 0}dialog input,dialog select{width:100%}
+small{color:#b7a888}
+</style>
+</head>
+<body>
+<header><div id="sheet">Lanterns of Hollowmere</div><button id="menu">Menu</button></header>
+<main id="log" aria-live="polite"></main>
+<div id="actions"></div>
+<form id="say"><input id="text" placeholder="Try something…" maxlength="200" autocomplete="off"><button>Go</button></form>
+
+<dialog id="create"><form method="dialog">
+<h2>New hero</h2>
+<label>Name <input id="name" maxlength="20" value="Aria"></label>
+<label>Class <select id="cls"><option>Fighter</option><option>Rogue</option><option>Wizard</option></select></label>
+<button value="start">Begin</button>
+</form></dialog>
+
+<dialog id="settings"><form method="dialog">
+<h2>Menu</h2>
+<label>Gemini API key (optional) <input id="key" type="password" autocomplete="off"></label>
+<label>Model <input id="model"></label>
+<small>The key is stored only in this browser. On the free tier Google may use what you type to improve its products.</small>
+<p><button value="save">Save</button> <button value="new">New game</button></p>
+</form></dialog>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
