@@ -67,6 +67,24 @@ const AURA_LIBRARY = {
   radiant: { name:'Radiant Aura', desc:'A warm light clings to your gear.',  bonus:'+1 vs undead',      derives:['sacred_smite','radiant_bolt','warding_light'] }
 };
 
+// ---- FREEFORM ENGINE ALLOWLIST ----
+const EFFECT_ALLOWLIST = {
+  maxHp:   { lifetimeCap: 15, perSuccessMax: 3, minDC: 14 },
+  atk:     { lifetimeCap: 6,  perSuccessMax: 2, minDC: 14 },
+  ac_temp: { turns: 5,        max: 2,          minDC: 13 },
+  heal:    { perSuccessMax: 8,                 minDC: 11 },
+  gold:    { perSuccessMax: 10,                minDC: 14 }
+};
+
+const SKILL_NAME_INDEX = {};
+Object.keys(SKILL_LIBRARY).forEach(k => {
+  SKILL_NAME_INDEX[SKILL_LIBRARY[k].name.toLowerCase()] = k;
+});
+function findSkillByName(name) {
+  if (!name) return null;
+  return SKILL_NAME_INDEX[String(name).trim().toLowerCase()] || null;
+}
+
 // ---- SCENES ----
 const SCENES = {
   // ===== VILLAGE HUB =====
@@ -225,7 +243,6 @@ const SCENES = {
     ] }
 };
 
-// Wander tables: scene -> weighted foe list.
 const WANDER_TABLES = {
   village:       ['wolf','goblin'],
   forest:        ['wolf','wolf','goblin'],
@@ -245,7 +262,7 @@ function newGame(name, cls) {
   return {
     name, cls, level:1, xp:0, hp:maxHp, maxHp,
     potions:2, gold:30, bell:false, flags:{},
-    scene:'inn',                 // start in the inn
+    scene:'inn',
     combat:null, log:[],
     armor:null, shield:false,
     statuses:[],
@@ -258,7 +275,6 @@ function newGame(name, cls) {
   };
 }
 
-// ---- derived stats ----
 const prof = (s, ab) => CLASSES[s.cls].skills.includes(ab) ? 2 : 0;
 const bonus = (s, ab) => mod(CLASSES[s.cls].stats[ab]) + prof(s, ab);
 const sign = n => (n < 0 ? '' : '+') + n;
@@ -298,7 +314,6 @@ function addStatus(s, id, out) {
   out.push(`Status: ${def.name} (${def.turns} turns).`);
 }
 
-// ---- checks ----
 function check(s, ab, dc, kind) {
   const aff = kind ? (AFFINITY[s.cls][kind] || 0) : 0;
   const die = d(20), total = die + bonus(s, ab) + aff;
@@ -379,15 +394,12 @@ function attack(s, out, skill) {
 }
 
 const FOE_KEYS = Object.keys(FOES);
-function foeKeyOf(f) { return FOE_KEYS.find(k => FOES[k] === f); }
-
 function endIfWon(s, out) {
   if (!s.combat || s.combat.hp > 0) return false;
   const f = FOES[s.combat.foe], then = s.combat.then;
   s.combat = null;
   out.push(`${f.name} falls.`);
   gainXp(s, f.xp, out);
-  const key = s.combat && s.combat.foe; // capture before null? not needed; use last fought key
   const droppedKey = FOE_KEYS.find(k => FOES[k].name === f.name) || '';
   const goldDrop = ({ wolf:5, goblin:15, skeleton:20, warden:80, ghoul:8, cave_spider:8, warren_chief:25, warren_lord:40 })[droppedKey];
   if (goldDrop) { s.gold += goldDrop; out.push(`You find ${goldDrop} gold.`); }
@@ -456,7 +468,7 @@ function doWander(s, out) {
   const foe = pick(table);
   s.wanderCd = 3;
   out.push('You range the area and find trouble.');
-  startFight(s, foe, s.scene, out);   // then: return to same scene
+  startFight(s, foe, s.scene, out);
 }
 
 function act(s, id) {
@@ -467,7 +479,7 @@ function act(s, id) {
     const heal = Math.min(s.maxHp - s.hp, roll(2, 4) + 2);
     s.hp += heal; s.potions--; out.push(`You heal ${heal} HP.`);
     if (s.combat) foeTurn(s, out);
-    if (!s.combat) { statusTick(s, out); if (s.wanderCd > 0) s.wanderCd--; }
+    if (!s.combat) { statusTick(s, out); if (s.wanderCd > 0) s.wanderCd--; if (s.flags._freeformCd > 0) s.flags._freeformCd--; }
     return out;
   }
 
@@ -493,7 +505,6 @@ function act(s, id) {
     return out;
   }
 
-  // ---- non-combat meta ----
   if (id === 'feat_hp') {
     const dc = ({ Fighter:13, Rogue:15, Wizard:17 })[s.cls];
     const r = check(s, 'CON', dc, 'physical');
@@ -504,6 +515,7 @@ function act(s, id) {
       out.push(`You channel mana inward. Max HP rises by ${gain} (+${s.boosts.hp} lifetime).`);
     } else out.push('The mana dissipates harmlessly.');
     if (s.wanderCd > 0) s.wanderCd--;
+    if (s.flags._freeformCd > 0) s.flags._freeformCd--;
     return out;
   }
   if (id === 'feat_atk') {
@@ -516,6 +528,7 @@ function act(s, id) {
       out.push(`Your form sharpens. Attack bonus +${gain} (+${s.boosts.atk} lifetime).`);
     } else out.push('Your muscles ache, but nothing changes.');
     if (s.wanderCd > 0) s.wanderCd--;
+    if (s.flags._freeformCd > 0) s.flags._freeformCd--;
     return out;
   }
   if (id === 'awaken') {
@@ -532,6 +545,7 @@ function act(s, id) {
     out.push(`You meditate. Three skills surface — pick one:`);
     candidates.forEach((c, i) => out.push(`   [${i + 1}] ${c.name} (${c.family}/${c.type}) — ${c.desc}`));
     if (s.wanderCd > 0) s.wanderCd--;
+    if (s.flags._freeformCd > 0) s.flags._freeformCd--;
     return out;
   }
   if (id === 'awaken_aura') {
@@ -546,6 +560,7 @@ function act(s, id) {
       out.push(`🌟 Aura awakened: ${AURA_LIBRARY[key].name}. ${AURA_LIBRARY[key].desc} (${AURA_LIBRARY[key].bonus})`);
     } else out.push('You reach inward, but nothing answers.');
     if (s.wanderCd > 0) s.wanderCd--;
+    if (s.flags._freeformCd > 0) s.flags._freeformCd--;
     return out;
   }
   if (id.startsWith('derive_')) {
@@ -562,6 +577,7 @@ function act(s, id) {
     out.push(`You reach into ${au.name}. Choose a skill to draw forth (the aura remains):`);
     s.flags._deriveCandidates.forEach((k, i) => out.push(`   [${i + 1}] ${SKILL_LIBRARY[k].name} (${SKILL_LIBRARY[k].family}/${SKILL_LIBRARY[k].type}) — ${SKILL_LIBRARY[k].desc}`));
     if (s.wanderCd > 0) s.wanderCd--;
+    if (s.flags._freeformCd > 0) s.flags._freeformCd--;
     return out;
   }
 
@@ -574,7 +590,7 @@ function act(s, id) {
       s.gold -= c.cost; out.push(`You pay ${c.cost} gold.`);
     }
     if (c.once) s.flags[c.once] = true;
-    if (c.hub) { s.scene = c.hub; out.push(SCENES[c.hub].text); if (s.wanderCd > 0) s.wanderCd--; return out; }
+    if (c.hub) { s.scene = c.hub; out.push(SCENES[c.hub].text); if (s.wanderCd > 0) s.wanderCd--; if (s.flags._freeformCd > 0) s.flags._freeformCd--; return out; }
     if (c.rest) {
       const n = Math.min(s.maxHp - s.hp, roll(1, CLASSES[s.cls].hp) + mod(CLASSES[s.cls].stats.CON) + 2);
       s.hp += n; s.statuses = s.statuses.filter(x => x.id === 'fortified');
@@ -590,10 +606,10 @@ function act(s, id) {
     if (s.scene === 'warren_mouth' && s.level < 2) out.push('(These tunnels are above your pay grade — tread carefully.)');
   }
   if (!s.combat && s.wanderCd > 0) s.wanderCd--;
+  if (s.flags._freeformCd > 0) s.flags._freeformCd--;
   return out;
 }
 
-// ---- awakening / derivation pickers ----
 function actAwakenPick(s, idx) {
   const out = [];
   const key = (s.flags._awakenCandidates || [])[idx];
@@ -632,7 +648,6 @@ function tryAuraDerive(s, auraId, skillId) {
   return `✦ You draw ${def.name} from ${au.name} (aura retained).`;
 }
 
-// ---- merge ----
 function mergeCompat(a, b) {
   let score = 0;
   if (a.family === b.family) score++;
@@ -663,12 +678,125 @@ function mergeSkills(s, idA, idB) {
   return out;
 }
 
-// ---- improvise ----
-function improvise(s, ab, dc) {
+function levelDamageCap(level) {
+  if (level <= 1) return [2, 6];
+  if (level === 2) return [2, 8];
+  if (level === 3) return [3, 6];
+  if (level === 4) return [3, 8];
+  return [4, 8];
+}
+
+function validateProposedSkill(s, raw) {
+  if (!raw || typeof raw !== 'object') return { ok:false, reason:'no skill proposed' };
+  const name = String(raw.name || '').trim().slice(0, 40);
+  if (!name) return { ok:false, reason:'skill has no name' };
+  if (s.skills.length >= 18) return { ok:false, reason:'skill cap reached' };
+  if (s.skillAwakeningsThisLevel >= 3) return { ok:false, reason:'level awaken cap reached' };
+
+  const knownKey = findSkillByName(name);
+  if (knownKey) {
+    if (s.skills.some(x => x.id === knownKey)) return { ok:false, reason:'already known' };
+    return { ok:true, key:knownKey, def:SKILL_LIBRARY[knownKey] };
+  }
+
+  const family = raw.family === 'melee' ? 'melee' : raw.family === 'ranged' ? 'ranged' : null;
+  const type   = raw.type === 'physical' ? 'physical' : raw.type === 'magic' ? 'magic' : null;
+  if (!family || !type) return { ok:false, reason:'invalid family/type' };
+
+  const DT_ALLOWED = ['slashing','piercing','bludgeoning','fire','force','cold','radiant','necrotic'];
+  const dt = DT_ALLOWED.includes(raw.dt) ? raw.dt : (type === 'magic' ? 'force' : 'slashing');
+
+  const [capCnt, capSide] = levelDamageCap(s.level);
+  let cnt = Math.max(1, Math.min(capCnt, Math.round(Number(raw.dmg?.[0] || 1))));
+  let side = Math.max(4, Math.min(capSide, Math.round(Number(raw.dmg?.[1] || 6))));
+  const maxAvg = capCnt * ((capSide + 1) / 2);
+  if (cnt * ((side + 1) / 2) > maxAvg) { cnt = capCnt; side = capSide; }
+
+  return {
+    ok:true,
+    key: 'ai_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+    def: { name, family, type, dmg:[cnt, side], dt, desc: String(raw.desc || 'An awakened technique.').slice(0, 120) }
+  };
+}
+
+function applyFreeformEffect(s, ab, dc, effect) {
   const out = [];
-  if (s.scene === 'dead' || s.scene === 'victory') return { lines:out, candidates:[] };
+  const def = effect && EFFECT_ALLOWLIST[effect.type];
+  if (!def) return { lines: out, applied: false, check: null };
+
+  const finalDc = Math.max(Number(dc) || 12, def.minDC);
+  const kind = effect.type === 'maxHp' || effect.type === 'atk' ? 'physical' : 'magic';
+  const r = check(s, ab, finalDc, kind);
+  out.push(r.line);
+  if (!r.ok) { out.push('The effect fizzles.'); return { lines: out, applied: false, check: r }; }
+
+  if (effect.type === 'maxHp') {
+    const amt = Math.min(Number(effect.amount) || 1, def.perSuccessMax, def.lifetimeCap - (s.boosts.hp || 0));
+    if (amt <= 0) { out.push('You are at your lifetime HP limit.'); return { lines: out, applied: false, check: r }; }
+    s.boosts.hp += amt; s.maxHp += amt; s.hp += amt;
+    out.push(`Your maximum HP rises by ${amt} (+${s.boosts.hp} lifetime).`);
+  } else if (effect.type === 'atk') {
+    const amt = Math.min(Number(effect.amount) || 1, def.perSuccessMax, def.lifetimeCap - (s.boosts.atk || 0));
+    if (amt <= 0) { out.push('You are at your lifetime attack limit.'); return { lines: out, applied: false, check: r }; }
+    s.boosts.atk += amt;
+    out.push(`Your attack bonus rises by ${amt} (+${s.boosts.atk} lifetime).`);
+  } else if (effect.type === 'heal') {
+    const amt = Math.min(Number(effect.amount) || 1, def.perSuccessMax);
+    const real = Math.min(s.maxHp - s.hp, amt);
+    s.hp += real;
+    out.push(`You recover ${real} HP.`);
+  } else if (effect.type === 'gold') {
+    const amt = Math.min(Number(effect.amount) || 1, def.perSuccessMax);
+    s.gold += amt;
+    out.push(`You gain ${amt} gold.`);
+  } else if (effect.type === 'ac_temp') {
+    addStatus(s, 'fortified', out);
+  }
+  return { lines: out, applied: true, check: r };
+}
+
+function improvise(s, ab, dc, opts) {
+  opts = opts || {};
+  const out = [];
+  if (s.scene === 'dead' || s.scene === 'victory') return { lines:out, candidates:[], effectApplied:false, skillAdded:null };
   if (!['STR','DEX','CON','INT','WIS','CHA'].includes(ab)) ab = 'WIS';
   dc = Math.min(18, Math.max(8, Math.round(Number(dc) || 12)));
+
+  // Freeform cooldown check for effect/skill attempts
+  if ((opts.effect || opts.newSkill) && s.flags._freeformCd > 0) {
+    return { lines: ['Your mind is still recovering — try again after another action.'], candidates: [], effectApplied: false, skillAdded: null };
+  }
+
+  if (opts.effect) {
+    const res = applyFreeformEffect(s, ab, dc, opts.effect);
+    out.push(...res.lines);
+    if (res.check) {
+      if (s.combat && !res.applied) foeTurn(s, out);
+      s.flags._freeformCd = 4;
+      return { lines: out, candidates: [], effectApplied: res.applied, skillAdded: null };
+    }
+  }
+
+  if (opts.newSkill) {
+    const v = validateProposedSkill(s, opts.newSkill);
+    if (v.ok) {
+      const r = check(s, ab, Math.max(dc, 12), v.def.type === 'magic' ? 'magic' : (v.def.family === 'ranged' ? 'ranged' : 'melee'));
+      out.push(r.line);
+      if (r.ok) {
+        s.skills.push({ id: v.key, ...v.def, cd:0 });
+        s.skillAwakeningsThisLevel++; s.skillAwakenings++;
+        out.push(`✦ Skill awakened: ${v.def.name} (${v.def.family}/${v.def.type}, ${v.def.dmg[0]}d${v.def.dmg[1]} ${v.def.dt}).`);
+      } else {
+        out.push('The shape slips from your mind.');
+      }
+    } else {
+      out.push(`(The attempted awakening fails: ${v.reason}.)`);
+    }
+    if (s.combat) foeTurn(s, out);
+    s.flags._freeformCd = 4;
+    return { lines: out, candidates: [], effectApplied: false, skillAdded: v.ok ? v.def.name : null };
+  }
+
   const r = check(s, ab, dc);
   out.push(r.line);
   if (s.combat) {
@@ -685,11 +813,11 @@ function improvise(s, ab, dc) {
       candidates.push({ id:key, ...SKILL_LIBRARY[key] });
     }
   }
-  return { lines: out, candidates };
+  return { lines: out, candidates, effectApplied: false, skillAdded: null };
 }
 
 const api = {
-  CLASSES, FOES, SCENES, SKILL_LIBRARY, AURA_LIBRARY, AFFINITY, WANDER_TABLES,
+  CLASSES, FOES, SCENES, SKILL_LIBRARY, AURA_LIBRARY, AFFINITY, WANDER_TABLES, EFFECT_ALLOWLIST,
   newGame, actions, act, improvise,
   actAwakenPick, actDerivePick, tryAuraDerive,
   mergeSkills, mergeCompat,
